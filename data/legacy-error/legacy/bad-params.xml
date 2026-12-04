@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  L'erreur est en ligne 8 de CE fichier.
+  Le loader doit le dire, et non "main.xml:8".
+-->
+<params>
+  <param key="fine" value="yes"/>
+  <param value="clé manquante"/>
+</params>

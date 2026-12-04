@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Document principal : validé par schemas/config.xsd après XInclude. -->
+<config xmlns="urn:demo:config"
+        xmlns:xi="http://www.w3.org/2001/XInclude">
+  <name>demo</name>
+
+  <services>
+    <service name="api" port="8080"/>
+    <!-- Fragment au format principal : il SERA validé par le XSD. -->
+    <xi:include href="fragments/service-db.xml"/>
+    <!-- Même dossier : cas où libxml2 omet xml:base. -->
+    <xi:include href="service-cache.xml"/>
+  </services>
+
+  <!-- Point d'extension : contenu étranger, ignoré par le XSD,
+       confié ensuite au loader legacy. -->
+  <plugins>
+    <xi:include href="legacy/cache.xml"/>
+    <xi:include href="legacy/metrics.xml"/>
+  </plugins>
+</config>

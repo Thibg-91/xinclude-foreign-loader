@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- <params> est un simple groupe, transparent pour le loader legacy. -->
+<params>
+  <param key="log-level" value="info"/>
+  <!-- Résolu relativement à data/ok/legacy/common/, grâce à xml:base. -->
+  <resource href="banner.txt"/>
+</params>

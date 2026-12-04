@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  PIÈGE VOLONTAIRE : identique à config.xsd mais avec ##other.
+  Le contenu étranger sans namespace est alors REJETÉ.
+
+  Point clé : l'élément <plugins> est un POINT D'EXTENSION.
+  Tout ce qui arrive dedans (typiquement via xi:include) et qui n'a PAS
+  de namespace est accepté sans être validé (processContents="skip").
+  Ce contenu sera ensuite confié au loader "legacy".
+
+  On utilise ##local et non ##other : en XSD 1.0, ##other exclut les
+  éléments sans namespace (voir schemas/config_pitfall_other.xsd).
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           targetNamespace="urn:demo:config"
+           xmlns="urn:demo:config"
+           elementFormDefault="qualified">
+
+  <xs:element name="config">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="name" type="xs:string"/>
+        <xs:element name="services">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element ref="service" minOccurs="0" maxOccurs="unbounded"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="plugins" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:any namespace="##other" processContents="skip"
+                      minOccurs="0" maxOccurs="unbounded"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+
+  <!-- Déclaré au niveau global pour pouvoir être la racine d'un fragment
+       xi:inclus (qui, lui, EST validé). L'attribut xml:base ajouté par
+       XInclude doit être autorisé, d'où l'import du namespace XML. -->
+  <xs:element name="service">
+    <xs:complexType>
+      <xs:attribute name="name" type="xs:string" use="required"/>
+      <xs:attribute name="port" type="xs:unsignedShort" use="required"/>
+      <xs:anyAttribute namespace="http://www.w3.org/XML/1998/namespace"
+                       processContents="skip"/>
+    </xs:complexType>
+  </xs:element>
+
+</xs:schema>

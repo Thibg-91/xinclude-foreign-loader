@@ -1,0 +1,6 @@
+[requires]
+libxml2/2.12.7
+
+[generators]
+CMakeDeps
+CMakeToolchain

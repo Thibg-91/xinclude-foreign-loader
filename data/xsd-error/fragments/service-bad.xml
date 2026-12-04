@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  port n'est pas un entier : erreur XSD attendue en ligne 6 de CE fichier.
+  libxml2, lui, l'attribue au document principal.
+-->
+<service xmlns="urn:demo:config" name="web" port="http"/>

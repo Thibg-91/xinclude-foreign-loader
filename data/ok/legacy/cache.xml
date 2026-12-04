@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Format "legacy" : pas de namespace, pas de XSD. -->
+<legacy-plugin id="cache" xmlns:xi="http://www.w3.org/2001/XInclude">
+  <param key="ttl" value="60"/>
+  <!-- Chemin relatif à CE fichier (data/ok/legacy/). -->
+  <resource href="data/cache.bin"/>
+  <!-- Include imbriqué, dans le même formalisme. -->
+  <xi:include href="common/defaults.xml"/>
+  <!-- Même dossier que ce fichier. -->
+  <xi:include href="cache-tuning.xml"/>
+</legacy-plugin>

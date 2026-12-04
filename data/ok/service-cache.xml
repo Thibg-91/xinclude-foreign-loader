@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Même dossier que main.xml : libxml2 ne posera PAS de xml:base. -->
+<service xmlns="urn:demo:config" name="cache" port="6379"/>

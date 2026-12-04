@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<legacy-plugin id="metrics" xmlns:xi="http://www.w3.org/2001/XInclude">
+  <param key="interval" value="15s"/>
+  <xi:include href="common/defaults.xml"/>
+</legacy-plugin>
