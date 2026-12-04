@@ -1,5 +1,7 @@
 #pragma once
-// Pipeline complet :
+// Deux pipelines au choix (LoadOptions::mode).
+//
+// VARIANTE A, MergeThenValidate :
 //   1. parse du document principal
 //   2. xmlXIncludeProcessFlags : fusion de TOUS les includes,
 //      y compris ceux imbriqués dans les fichiers legacy
@@ -8,6 +10,12 @@
 //      laissent passer le contenu legacy sans le valider
 //   4. lecture du format principal
 //   5. dispatch : chaque racine sans namespace est confiée au loader legacy
+//
+// VARIANTE B, ValidateThenResolve (validation AVANT résolution des includes) :
+//   1. parse du document principal
+//   2. validation XSD avec les xi:include encore présents
+//   3. résolveur maison (resolver.hpp) : routage selon le parent du xi:include
+//   4. et 5. identiques à la variante A
 
 #include "diagnostics.hpp"
 #include "legacy_loader.hpp"
@@ -25,21 +33,30 @@ struct Service {
     Location where;
 };
 
+enum class Mode {
+    MergeThenValidate,    // variante A
+    ValidateThenResolve,  // variante B
+};
+
 struct Config {
     std::string name;
     std::vector<Service> services;
     std::vector<LegacyPlugin> plugins;
 
     // Statistiques pédagogiques
-    int xincludeSubstitutions = 0;
-    int xincludeMarkersSkipped = 0;
-    int provenanceFixes = -1;  // -1 : passe désactivée (pas de marqueurs)
+    Mode mode = Mode::MergeThenValidate;
+    int xincludeSubstitutions = 0;   // variante A
+    int xincludeMarkersSkipped = 0;  // variante A
+    int provenanceFixes = -1;        // variante A ; -1 : passe désactivée
+    int datasetsLoaded = 0;          // variante B
+    int foreignLoaded = 0;           // variante B
 };
 
 struct LoadOptions {
+    Mode mode = Mode::MergeThenValidate;
     std::string schemaPath;
-    bool keepXIncludeMarkers = true;  // false => XML_PARSE_NOXINCNODE
-    bool dumpMergedTree = false;      // affiche l'arbre après XInclude
+    bool keepXIncludeMarkers = true;  // variante A ; false => XML_PARSE_NOXINCNODE
+    bool dumpMergedTree = false;      // affiche l'arbre après inclusion
 };
 
 std::optional<Config> loadConfig(const std::string& path, const LoadOptions& opts,

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  VARIANTE B : schéma pour une validation AVANT résolution des includes.
+
+  Le document principal est validé avec ses éléments xi:include encore
+  présents. Le XSD doit donc accepter l'ÉLÉMENT xi:include lui-même aux
+  endroits où un include est permis, et non le contenu qu'il apportera.
+
+  - <services> : <service> ou xi:include vers un "dataset" (format principal),
+    qui sera validé séparément par le loader de datasets.
+  - <plugins>  : uniquement des xi:include ; le résolveur les confie au loader
+    du format étranger, qui n'est jamais vu par le XSD.
+
+  Comparer avec config.xsd (variante A), où <plugins> déclare
+  xs:any namespace="##local" : ce joker refuse l'élément xi:include
+  (il a un namespace), d'où l'erreur
+  "Element '{http://www.w3.org/2001/XInclude}include': This element is not
+  expected. Expected is ( * )" si on l'utilise avec la variante B.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           targetNamespace="urn:demo:config"
+           xmlns="urn:demo:config"
+           elementFormDefault="qualified">
+
+  <xs:element name="config">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="name" type="xs:string"/>
+        <xs:element name="services">
+          <xs:complexType>
+            <xs:choice minOccurs="0" maxOccurs="unbounded">
+              <xs:element ref="service"/>
+              <xs:any namespace="http://www.w3.org/2001/XInclude"
+                      processContents="skip"/>
+            </xs:choice>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="plugins" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:any namespace="http://www.w3.org/2001/XInclude"
+                      processContents="skip"
+                      minOccurs="0" maxOccurs="unbounded"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+
+  <!-- Élément global : c'est la racine des fichiers "dataset", que le loader
+       de datasets valide séparément avec ce même schéma. -->
+  <xs:element name="service">
+    <xs:complexType>
+      <xs:attribute name="name" type="xs:string" use="required"/>
+      <xs:attribute name="port" type="xs:unsignedShort" use="required"/>
+      <xs:anyAttribute namespace="http://www.w3.org/XML/1998/namespace"
+                       processContents="skip"/>
+    </xs:complexType>
+  </xs:element>
+
+</xs:schema>

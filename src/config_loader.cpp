@@ -1,5 +1,7 @@
 #include "config_loader.hpp"
 #include "provenance.hpp"
+#include "resolver.hpp"
+#include "schema.hpp"
 #include "xml_raii.hpp"
 
 #include <libxml/parser.h>
@@ -24,14 +26,11 @@ const xmlNode* firstChildElement(const xmlNode* parent, const char* name) {
     return nullptr;
 }
 
-bool validate(xmlDoc* doc, const std::string& schemaPath) {
-    SchemaParserPtr pctxt(xmlSchemaNewParserCtxt(schemaPath.c_str()));
-    if (!pctxt) return false;
-    SchemaPtr schema(xmlSchemaParse(pctxt.get()));
-    if (!schema) return false;
-    SchemaValidPtr vctxt(xmlSchemaNewValidCtxt(schema.get()));
-    if (!vctxt) return false;
-    return xmlSchemaValidateDoc(vctxt.get(), doc) == 0;
+void dump(xmlDoc* doc, const char* title) {
+    std::fprintf(stdout, "----- %s -----\n", title);
+    xmlDocFormatDump(stdout, doc, 1);
+    std::fputs("--------------------------------\n", stdout);
+    std::fflush(stdout);
 }
 
 void readServices(const xmlNode* services, Config& cfg) {
@@ -78,40 +77,55 @@ std::optional<Config> loadConfig(const std::string& path, const LoadOptions& opt
     DocPtr doc(xmlReadFile(path.c_str(), nullptr, kParseOptions));
     if (!doc) return std::nullopt;
 
-    // 2. XInclude
-    int xiFlags = kParseOptions;
-    if (!opts.keepXIncludeMarkers) xiFlags |= XML_PARSE_NOXINCNODE;
-    // On garde volontairement le "base fixup" (pas de XML_PARSE_NOBASEFIX) :
-    // les xml:base posés sur les racines incluses permettent de retrouver
-    // le fichier d'origine de chaque nœud.
-    const int substitutions = xmlXIncludeProcessFlags(doc.get(), xiFlags);
-    if (substitutions < 0) return std::nullopt;
+    Config cfg;
+    cfg.mode = opts.mode;
 
-    // 2bis. Provenance : xml:base exact sur chaque contenu inclus
-    //       (libxml2 l'omet pour les fichiers du même dossier).
-    int provenanceFixes = -1;
-    if (opts.keepXIncludeMarkers)
-        provenanceFixes = fixIncludeProvenance(doc.get(), kParseOptions);
+    if (opts.mode == Mode::MergeThenValidate) {
+        // ---- VARIANTE A : XInclude de libxml2, PUIS validation de l'arbre fusionné.
+        // 2. XInclude
+        int xiFlags = kParseOptions;
+        if (!opts.keepXIncludeMarkers) xiFlags |= XML_PARSE_NOXINCNODE;
+        // On garde volontairement le "base fixup" (pas de XML_PARSE_NOBASEFIX) :
+        // les xml:base posés sur les racines incluses permettent de retrouver
+        // le fichier d'origine de chaque nœud.
+        // -1 = au moins un include non résolu : on s'arrête là plutôt que de
+        // valider un arbre qui contient encore des xi:include.
+        cfg.xincludeSubstitutions = xmlXIncludeProcessFlags(doc.get(), xiFlags);
+        if (cfg.xincludeSubstitutions < 0) return std::nullopt;
 
-    if (opts.dumpMergedTree) {
-        std::fputs("----- arbre après XInclude -----\n", stdout);
-        xmlDocFormatDump(stdout, doc.get(), 1);
-        std::fputs("--------------------------------\n", stdout);
-        std::fflush(stdout);
+        // 2bis. Provenance : xml:base exact sur chaque contenu inclus
+        //       (libxml2 l'omet pour les fichiers du même dossier).
+        if (opts.keepXIncludeMarkers)
+            cfg.provenanceFixes = fixIncludeProvenance(doc.get(), kParseOptions);
+
+        if (opts.dumpMergedTree) dump(doc.get(), "arbre après XInclude");
+
+        // 3. Validation XSD (points d'extension en processContents="skip")
+        if (!validateWithSchema(doc.get(), opts.schemaPath)) return std::nullopt;
+    } else {
+        // ---- VARIANTE B : validation AVEC les xi:include, PUIS résolution maison.
+        // 2. Validation XSD : le schéma accepte l'élément xi:include là où un
+        //    include est permis (voir schemas/config_unresolved.xsd).
+        if (!validateWithSchema(doc.get(), opts.schemaPath)) return std::nullopt;
+
+        // 3. Résolution : routage par parent (<plugins> -> format étranger,
+        //    sinon dataset validé séparément).
+        ResolveStats stats;
+        const bool resolved =
+            resolveIncludes(doc.get(), opts.schemaPath, kParseOptions, diag, stats);
+        cfg.datasetsLoaded = stats.datasets;
+        cfg.foreignLoaded = stats.foreign;
+        if (!resolved) return std::nullopt;
+
+        if (opts.dumpMergedTree) dump(doc.get(), "arbre après résolution");
     }
 
-    // 3. Validation XSD
-    if (!validate(doc.get(), opts.schemaPath)) return std::nullopt;
-
-    // 4. Format principal
-    Config cfg;
-    cfg.xincludeSubstitutions = substitutions;
-    cfg.provenanceFixes = provenanceFixes;
+    // 4. Format principal (commun aux deux variantes)
     const xmlNode* root = xmlDocGetRootElement(doc.get());
     if (const xmlNode* n = firstChildElement(root, "name")) cfg.name = text(n);
     if (const xmlNode* s = firstChildElement(root, "services")) readServices(s, cfg);
 
-    // 5. Contenu étranger -> loader legacy
+    // 5. Contenu étranger -> loader legacy (commun aux deux variantes)
     if (!dispatchForeign(root, cfg, diag)) return std::nullopt;
 
     return cfg;

@@ -15,6 +15,8 @@ add_executable(xidemo
     src/legacy_loader.cpp
     src/config_loader.cpp
     src/provenance.cpp
+    src/resolver.cpp
+    src/schema.cpp
 )
 target_link_libraries(xidemo PRIVATE LibXml2::LibXml2)
 
@@ -29,6 +31,11 @@ endif()
 # Ils tournent depuis la racine du dépôt pour avoir des chemins lisibles.
 # ---------------------------------------------------------------------------
 enable_testing()
+
+add_executable(test_paths tests/test_paths.cpp src/location.cpp)
+target_include_directories(test_paths PRIVATE src)
+target_link_libraries(test_paths PRIVATE LibXml2::LibXml2)
+add_test(NAME paths_to_local COMMAND test_paths)
 
 function(xidemo_case name)
     cmake_parse_arguments(C "" "EXIT;SCHEMA;INPUT" "ARGS;EXPECT" ${ARGN})
@@ -45,6 +52,10 @@ function(xidemo_case name)
             -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_case.cmake
         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 endfunction()
+
+# ===========================================================================
+# VARIANTE A : XInclude de libxml2, puis validation de l'arbre fusionné
+# ===========================================================================
 
 # 1. Cas nominal : fragments principaux validés, plugins legacy imbriqués,
 #    includes dans le même dossier correctement attribués.
@@ -74,3 +85,41 @@ xidemo_case(pitfall_other EXIT 1 SCHEMA schemas/config_pitfall_other.xsd INPUT d
 xidemo_case(pitfall_no_markers EXIT 1 SCHEMA schemas/config.xsd INPUT data/legacy-error/main.xml
     ARGS --no-xinclude-nodes
     EXPECT "\\[legacy\\] data/legacy-error/legacy/broken.xml:8:")
+
+# ===========================================================================
+# VARIANTE B : validation AVEC les xi:include, puis résolution maison
+# (même données, schéma config_unresolved.xsd, option --mode resolve)
+# ===========================================================================
+
+# 6. Cas nominal : mêmes résultats et mêmes localisations que la variante A
+xidemo_case(resolve_ok EXIT 0 SCHEMA schemas/config_unresolved.xsd INPUT data/ok/main.xml
+    ARGS --mode resolve
+    EXPECT
+    "variante B"
+    "2 datasets, 2 fichiers étrangers"
+    "param max-entries = 10000   @ data/ok/legacy/cache-tuning.xml:4"
+    "param log-level = info   @ data/ok/legacy/common/defaults.xml:4"
+    "cache:6379   @ data/ok/service-cache.xml:3")
+
+# 7. Erreur dans un fichier étranger imbriqué : localisation exacte
+xidemo_case(resolve_legacy_error EXIT 1 SCHEMA schemas/config_unresolved.xsd INPUT data/legacy-error/main.xml
+    ARGS --mode resolve
+    EXPECT "\\[legacy\\] data/legacy-error/legacy/bad-params.xml:8: <param> sans attribut 'key'")
+
+# 8. Erreur XSD dans un dataset : validé seul, err->file est déjà juste
+xidemo_case(resolve_xsd_error EXIT 1 SCHEMA schemas/config_unresolved.xsd INPUT data/xsd-error/main.xml
+    ARGS --mode resolve
+    EXPECT "\\[xsd\\] data/xsd-error/fragments/service-bad.xml:6:")
+
+# 9. Fichiers introuvables : un message par loader, localisé sur le xi:include
+xidemo_case(resolve_missing EXIT 1 SCHEMA schemas/config_unresolved.xsd INPUT data/missing/main.xml
+    ARGS --mode resolve
+    EXPECT
+    "\\[dataset\\] data/missing/main.xml:7: could not load this dataset"
+    "\\[foreign\\] data/missing/main.xml:10: impossible de charger")
+
+# 10. PIÈGE : variante B avec le schéma de la variante A (##local).
+#     Le xi:include est encore là pendant la validation et ##local le refuse.
+xidemo_case(resolve_pitfall_local EXIT 1 SCHEMA schemas/config.xsd INPUT data/ok/main.xml
+    ARGS --mode resolve
+    EXPECT "Element '{http://www.w3.org/2001/XInclude}include': This element is not expected. Expected is \\( \\* \\)")

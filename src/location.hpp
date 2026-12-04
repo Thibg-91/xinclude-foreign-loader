@@ -26,4 +26,11 @@ Location locate(const xmlNode* node);
 /// ce fichier-là (et non au document principal).
 std::string resolveHref(const xmlNode* node, const std::string& href);
 
+/// Convertit un URI résolu en chemin local qu'on peut ouvrir :
+///   - retire le préfixe "file://" ;
+///   - décode les séquences %XX ;
+///   - "/L:/dossier/f.xml" -> "L:/dossier/f.xml" : sous Windows, la barre
+///     devant la lettre de lecteur vient d'un URI file:///L:/... .
+std::string toLocalPath(const std::string& uri);
+
 } // namespace xfl
