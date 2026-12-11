@@ -10,6 +10,8 @@
     qui sera validé séparément par le loader de datasets.
   - <plugins>  : uniquement des xi:include ; le résolveur les confie au loader
     du format étranger, qui n'est jamais vu par le XSD.
+  - <extensions> : xi:include routés par le marqueur load:format="legacy" ;
+    sans marqueur, ce sont des datasets.
 
   Comparer avec config.xsd (variante A), où <plugins> déclare
   xs:any namespace="##local" : ce joker refuse l'élément xi:include
@@ -36,6 +38,19 @@
           </xs:complexType>
         </xs:element>
         <xs:element name="plugins" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:any namespace="http://www.w3.org/2001/XInclude"
+                      processContents="skip"
+                      minOccurs="0" maxOccurs="unbounded"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <!-- Zone mixte : un xi:include y est un dataset, SAUF s'il porte le
+             marqueur load:format="legacy" (namespace urn:demo:loader).
+             processContents="skip" : le XSD ne voit pas le marqueur, c'est le
+             résolveur qui le lit. -->
+        <xs:element name="extensions" minOccurs="0">
           <xs:complexType>
             <xs:sequence>
               <xs:any namespace="http://www.w3.org/2001/XInclude"

@@ -9,9 +9,10 @@ namespace {
 
 void usage(const char* argv0) {
     std::cerr << "usage : " << argv0
-              << " --schema <fichier.xsd> [--mode merge|resolve] [--no-xinclude-nodes] [--dump] <main.xml>\n"
+              << " --schema <fichier.xsd> [--mode merge|resolve|ref] [--no-xinclude-nodes] [--dump] <main.xml>\n"
               << "  --mode merge   : variante A, XInclude de libxml2 puis validation (défaut)\n"
-              << "  --mode resolve : variante B, validation puis résolution maison\n";
+              << "  --mode resolve : variante B, validation puis résolution maison\n"
+              << "  --mode ref     : variante C, élément <legacy-ref> et document legacy séparé\n";
 }
 
 void printConfig(const xfl::Config& cfg) {
@@ -23,6 +24,10 @@ void printConfig(const xfl::Config& cfg) {
             std::cout << "  provenance : " << cfg.provenanceFixes << " xml:base ajoutés par la passe de correction\n";
         else
             std::cout << "  provenance : passe désactivée (--no-xinclude-nodes), fichiers potentiellement faux\n";
+    } else if (cfg.mode == xfl::Mode::LegacyReference) {
+        std::cout << "[variante C : référence dédiée] Config '" << cfg.name << "' chargée"
+                  << " (" << cfg.xincludeSubstitutions << " xi:include du format principal, "
+                  << cfg.legacyRefsLoaded << " fichiers legacy chargés via <legacy-ref>)\n";
     } else {
         std::cout << "[variante B : validation puis résolution] Config '" << cfg.name << "' chargée"
                   << " (" << cfg.datasetsLoaded << " datasets, " << cfg.foreignLoaded
@@ -58,6 +63,7 @@ int main(int argc, char** argv) {
             std::string m = argv[++i];
             if (m == "merge")        opts.mode = xfl::Mode::MergeThenValidate;
             else if (m == "resolve") opts.mode = xfl::Mode::ValidateThenResolve;
+            else if (m == "ref")     opts.mode = xfl::Mode::LegacyReference;
             else                     { usage(argv[0]); return 2; }
         }
         else if (a == "--no-xinclude-nodes")      opts.keepXIncludeMarkers = false;

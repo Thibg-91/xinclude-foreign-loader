@@ -1,5 +1,9 @@
 #include "legacy_loader.hpp"
+#include "provenance.hpp"
 #include "xml_raii.hpp"
+
+#include <libxml/parser.h>
+#include <libxml/xinclude.h>
 
 namespace xfl {
 
@@ -72,6 +76,28 @@ std::optional<LegacyPlugin> loadLegacyPlugin(const xmlNode* root, Diagnostics& d
 
     if (!collect(root, plugin, diag)) return std::nullopt;
     return plugin;
+}
+
+std::optional<LegacyPlugin> loadLegacyFile(const std::string& path, int parseOptions,
+                                           const Location& referencedFrom,
+                                           Diagnostics& diag) {
+    DocPtr doc(xmlReadFile(path.c_str(), nullptr, parseOptions));
+    if (!doc) {
+        diag.error(kOrigin, referencedFrom, "impossible de charger <" + path + ">");
+        return std::nullopt;
+    }
+    // Includes imbriqués : même formalisme, pas de XSD, XInclude de libxml2 suffit.
+    if (xmlXIncludeProcessFlags(doc.get(), parseOptions) < 0) return std::nullopt;
+    // Document séparé : sa racine est attribuée à doc->URL, donc juste.
+    // Les includes imbriqués du même dossier ont besoin de la correction.
+    fixIncludeProvenance(doc.get(), parseOptions);
+
+    const xmlNode* root = xmlDocGetRootElement(doc.get());
+    if (!root) {
+        diag.error(kOrigin, referencedFrom, "document vide <" + path + ">");
+        return std::nullopt;
+    }
+    return loadLegacyPlugin(root, diag);
 }
 
 } // namespace xfl

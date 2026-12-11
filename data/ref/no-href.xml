@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Référence sans href : refusée par le XSD, avant tout chargement. -->
+<config xmlns="urn:demo:config">
+  <name>ref-no-href</name>
+  <services/>
+  <plugins>
+    <legacy-ref/>
+  </plugins>
+</config>

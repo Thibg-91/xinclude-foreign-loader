@@ -123,3 +123,59 @@ xidemo_case(resolve_missing EXIT 1 SCHEMA schemas/config_unresolved.xsd INPUT da
 xidemo_case(resolve_pitfall_local EXIT 1 SCHEMA schemas/config.xsd INPUT data/ok/main.xml
     ARGS --mode resolve
     EXPECT "Element '{http://www.w3.org/2001/XInclude}include': This element is not expected. Expected is \\( \\* \\)")
+
+# ---------------------------------------------------------------------------
+# VARIANTE B + MARQUEUR : load:format="legacy" sur le xi:include
+# (prime sur la position ; permet un include legacy hors de <plugins>)
+# ---------------------------------------------------------------------------
+
+# 11. Les deux règles de routage dans le même document
+xidemo_case(resolve_marker_ok EXIT 0 SCHEMA schemas/config_unresolved.xsd INPUT data/marker/main.xml
+    ARGS --mode resolve
+    EXPECT
+    "1 datasets, 2 fichiers étrangers"
+    "plugin 'cache'   @ data/ok/legacy/cache.xml:3"
+    "plugin 'metrics'   @ data/ok/legacy/metrics.xml:2"
+    "db:5432   @ data/ok/fragments/service-db.xml:2")
+
+# 12. Marqueur oublié hors de <plugins> : le fichier legacy part chez le
+#     loader de datasets, et le XSD ne connaît pas sa racine.
+xidemo_case(resolve_marker_missing EXIT 1 SCHEMA schemas/config_unresolved.xsd INPUT data/marker/no-marker.xml
+    ARGS --mode resolve
+    EXPECT "\\[xsd\\] data/ok/legacy/metrics.xml:2: Element 'legacy-plugin': No matching global declaration")
+
+# 13. Valeur de marqueur inconnue : erreur du résolveur, localisée sur le xi:include
+xidemo_case(resolve_marker_invalid EXIT 1 SCHEMA schemas/config_unresolved.xsd INPUT data/marker/bad-marker.xml
+    ARGS --mode resolve
+    EXPECT "\\[resolver\\] data/marker/bad-marker.xml:9: valeur inconnue pour load:format")
+
+# ===========================================================================
+# VARIANTE C : élément <legacy-ref href="..."/>, document legacy séparé
+# (schéma config_ref.xsd, option --mode ref)
+# ===========================================================================
+
+# 14. Cas nominal : mêmes plugins et mêmes localisations que les variantes A et B
+xidemo_case(ref_ok EXIT 0 SCHEMA schemas/config_ref.xsd INPUT data/ref/main.xml
+    ARGS --mode ref
+    EXPECT
+    "variante C"
+    "2 fichiers legacy chargés via <legacy-ref>"
+    "param max-entries = 10000   @ data/ok/legacy/cache-tuning.xml:4"
+    "param log-level = info   @ data/ok/legacy/common/defaults.xml:4"
+    "resource banner.txt -> data/ok/legacy/common/banner.txt"
+    "db:5432   @ data/ok/fragments/service-db.xml:2")
+
+# 15. Erreur dans un fichier inclus par le fichier legacy référencé
+xidemo_case(ref_legacy_error EXIT 1 SCHEMA schemas/config_ref.xsd INPUT data/ref/legacy-error.xml
+    ARGS --mode ref
+    EXPECT "\\[legacy\\] data/legacy-error/legacy/bad-params.xml:8: <param> sans attribut 'key'")
+
+# 16. Fichier référencé introuvable : erreur localisée sur le <legacy-ref>
+xidemo_case(ref_missing EXIT 1 SCHEMA schemas/config_ref.xsd INPUT data/ref/missing.xml
+    ARGS --mode ref
+    EXPECT "\\[legacy\\] data/ref/missing.xml:7: impossible de charger <data/ref/legacy/absent.xml>")
+
+# 17. Référence sans href : refusée par le XSD, avant tout chargement
+xidemo_case(ref_no_href EXIT 1 SCHEMA schemas/config_ref.xsd INPUT data/ref/no-href.xml
+    ARGS --mode ref
+    EXPECT "\\[xsd\\] data/ref/no-href.xml:7: .*The attribute 'href' is required but missing")

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Valeur de marqueur inconnue : refusée par le résolveur (le XSD ne la voit pas). -->
+<config xmlns="urn:demo:config"
+        xmlns:xi="http://www.w3.org/2001/XInclude"
+        xmlns:load="urn:demo:loader">
+  <name>bad-marker</name>
+  <services/>
+  <extensions>
+    <xi:include load:format="legacyy" href="../ok/legacy/metrics.xml"/>
+  </extensions>
+</config>

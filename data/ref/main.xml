@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- VARIANTE C : schemas/config_ref.xsd, option « mode ref ».
+     Réutilise les fichiers legacy de data/ok/ (chemins relatifs à CE fichier). -->
+<config xmlns="urn:demo:config"
+        xmlns:xi="http://www.w3.org/2001/XInclude">
+  <name>ref</name>
+
+  <services>
+    <service name="api" port="8080"/>
+    <!-- Format principal : xi:include classique, résolu par libxml2. -->
+    <xi:include href="../ok/fragments/service-db.xml"/>
+  </services>
+
+  <!-- Format legacy : référence typée, chargée dans un document séparé. -->
+  <plugins>
+    <legacy-ref href="../ok/legacy/cache.xml"/>
+    <legacy-ref href="../ok/legacy/metrics.xml"/>
+  </plugins>
+</config>

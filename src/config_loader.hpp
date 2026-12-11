@@ -16,6 +16,16 @@
 //   2. validation XSD avec les xi:include encore présents
 //   3. résolveur maison (resolver.hpp) : routage selon le parent du xi:include
 //   4. et 5. identiques à la variante A
+//
+// VARIANTE C, LegacyReference (élément de référence dédié, pas de xi:include) :
+//   1. parse du document principal
+//   2. XInclude de libxml2 pour les fragments du format PRINCIPAL uniquement
+//      (les <legacy-ref> ne sont pas des xi:include : XInclude n'y touche pas)
+//   3. validation XSD : <legacy-ref href="..."/> est un élément typé du
+//      format principal (href obligatoire, xs:anyURI)
+//   4. lecture du format principal
+//   5. chaque <legacy-ref> -> loadLegacyFile : document SÉPARÉ, confié au
+//      loader legacy. Le contenu legacy n'entre jamais dans l'arbre principal.
 
 #include "diagnostics.hpp"
 #include "legacy_loader.hpp"
@@ -36,6 +46,7 @@ struct Service {
 enum class Mode {
     MergeThenValidate,    // variante A
     ValidateThenResolve,  // variante B
+    LegacyReference,      // variante C
 };
 
 struct Config {
@@ -50,6 +61,7 @@ struct Config {
     int provenanceFixes = -1;        // variante A ; -1 : passe désactivée
     int datasetsLoaded = 0;          // variante B
     int foreignLoaded = 0;           // variante B
+    int legacyRefsLoaded = 0;        // variante C
 };
 
 struct LoadOptions {

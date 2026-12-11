@@ -37,6 +37,20 @@ struct LegacyPlugin {
 
 /// Charge un <legacy-plugin>. Renvoie nullopt si le contenu est invalide
 /// (les erreurs sont ajoutées à `diag`).
+/// C'est l'équivalent du `loadFromNode(xmlNodePtr)` de la classe mère.
 std::optional<LegacyPlugin> loadLegacyPlugin(const xmlNode* root, Diagnostics& diag);
+
+/// VARIANTE C : point d'entrée « par fichier », celui qu'avait la classe mère
+/// avant le format principal. Le fichier est lu dans un document SÉPARÉ :
+///   1. xmlReadFile du fichier legacy ;
+///   2. XInclude de libxml2 pour ses includes imbriqués (même formalisme) ;
+///   3. correction de provenance (fichiers inclus depuis le même dossier) ;
+///   4. loadLegacyPlugin sur la racine.
+/// `referencedFrom` sert à localiser l'erreur si le fichier est illisible.
+/// Le document est libéré au retour : LegacyPlugin ne contient que des copies.
+/// Si ton loader garde des xmlNodePtr, il doit aussi garder le xmlDoc vivant.
+std::optional<LegacyPlugin> loadLegacyFile(const std::string& path, int parseOptions,
+                                           const Location& referencedFrom,
+                                           Diagnostics& diag);
 
 } // namespace xfl

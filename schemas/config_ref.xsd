@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  VARIANTE C : référence dédiée au format legacy.
+
+  Pas de xi:include vers le format legacy : <plugins> contient des éléments
+  <legacy-ref href="..."/>, typés et validés comme le reste du format
+  principal. Le XSD garantit la présence de href ; le code charge ensuite
+  chaque fichier dans un document séparé et le confie au loader legacy.
+
+  Les fragments du format PRINCIPAL peuvent toujours arriver par xi:include
+  (résolu par libxml2 avant validation), d'où xml:base autorisé sur service.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           targetNamespace="urn:demo:config"
+           xmlns="urn:demo:config"
+           elementFormDefault="qualified">
+
+  <xs:element name="config">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="name" type="xs:string"/>
+        <xs:element name="services">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element ref="service" minOccurs="0" maxOccurs="unbounded"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="plugins" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="legacy-ref" minOccurs="0" maxOccurs="unbounded">
+                <xs:complexType>
+                  <!-- Chemin relatif au fichier qui contient l'élément. -->
+                  <xs:attribute name="href" type="xs:anyURI" use="required"/>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:element name="service">
+    <xs:complexType>
+      <xs:attribute name="name" type="xs:string" use="required"/>
+      <xs:attribute name="port" type="xs:unsignedShort" use="required"/>
+      <xs:anyAttribute namespace="http://www.w3.org/XML/1998/namespace"
+                       processContents="skip"/>
+    </xs:complexType>
+  </xs:element>
+
+</xs:schema>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- VARIANTE B + marqueur : schemas/config_unresolved.xsd, option « mode resolve ».
+     Les deux règles de routage dans le même document. -->
+<config xmlns="urn:demo:config"
+        xmlns:xi="http://www.w3.org/2001/XInclude"
+        xmlns:load="urn:demo:loader">
+  <name>marker</name>
+
+  <services>
+    <service name="api" port="8080"/>
+    <xi:include href="../ok/fragments/service-db.xml"/>
+  </services>
+
+  <!-- Règle n°2 : routage par position (parent <plugins>). -->
+  <plugins>
+    <xi:include href="../ok/legacy/cache.xml"/>
+  </plugins>
+
+  <!-- Règle n°1 : routage par marqueur, hors de <plugins>. -->
+  <extensions>
+    <xi:include load:format="legacy" href="../ok/legacy/metrics.xml"/>
+  </extensions>
+</config>

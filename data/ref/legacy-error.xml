@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- L'erreur est dans un fichier inclus PAR le fichier legacy référencé. -->
+<config xmlns="urn:demo:config">
+  <name>ref-legacy-error</name>
+  <services/>
+  <plugins>
+    <legacy-ref href="../legacy-error/legacy/broken.xml"/>
+  </plugins>
+</config>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Le fichier référencé n'existe pas : l'erreur pointe sur le <legacy-ref>. -->
+<config xmlns="urn:demo:config">
+  <name>ref-missing</name>
+  <services/>
+  <plugins>
+    <legacy-ref href="legacy/absent.xml"/>
+  </plugins>
+</config>

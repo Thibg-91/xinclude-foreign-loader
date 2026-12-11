@@ -5,7 +5,9 @@
 // xi:include encore présents, puis où le code résout lui-même chaque include.
 // Le résolveur choisit le loader selon l'ENDROIT où se trouve le xi:include :
 //
-//   parent = <plugins>  -> format étranger :
+//   marqueur load:format="legacy" (ou "dataset") sur le xi:include : il
+//   prime sur la position (voir routeOf dans resolver.cpp) ;
+//   sinon, parent = <plugins>  -> format étranger :
 //                          parse du fichier, XInclude de libxml2 pour ses
 //                          includes imbriqués (même formalisme, pas de XSD),
 //                          correction de provenance, greffe dans l'arbre.

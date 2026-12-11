@@ -17,6 +17,7 @@ namespace {
 constexpr const char* kMainNs = "urn:demo:config";
 constexpr const char* kXi2001 = "http://www.w3.org/2001/XInclude";
 constexpr const char* kXi2003 = "http://www.w3.org/2003/XInclude";
+constexpr const char* kLoaderNs = "urn:demo:loader";  // marqueur de format
 
 bool isXInclude(const xmlNode* n) {
     return n->type == XML_ELEMENT_NODE && hasName(n, "include") &&
@@ -32,12 +33,31 @@ void collectIncludes(xmlNode* parent, std::deque<xmlNode*>& out) {
     }
 }
 
-// LE point de routage : c'est l'endroit du xi:include qui choisit le loader.
-// Le XSD garantit qu'un xi:include n'apparaît dans <plugins> que là où il
-// est autorisé.
-bool isForeignInclude(const xmlNode* inc) {
+enum class Route { Foreign, Dataset, Invalid };
+
+// LE point de routage. Deux règles, dans cet ordre :
+//
+//   1. Marqueur explicite sur le xi:include : load:format="legacy" ou
+//      load:format="dataset" (namespace urn:demo:loader). La spec XInclude
+//      autorise les attributs d'un autre namespace sur xi:include et demande
+//      de les ignorer : libxml2 et les autres outils ne sont pas gênés.
+//      Le marqueur permet un include legacy N'IMPORTE OÙ le XSD accepte un
+//      xi:include, indépendamment de sa position.
+//   2. Sans marqueur : la position. Parent <plugins> -> format étranger,
+//      sinon dataset (comportement d'origine de la variante B).
+Route routeOf(const xmlNode* inc) {
+    xmlChar* raw = xmlGetNsProp(inc, reinterpret_cast<const xmlChar*>("format"),
+                                reinterpret_cast<const xmlChar*>(kLoaderNs));
+    if (raw) {
+        const std::string fmt = takeString(raw);
+        if (fmt == "legacy")  return Route::Foreign;
+        if (fmt == "dataset") return Route::Dataset;
+        return Route::Invalid;
+    }
     const xmlNode* p = inc->parent;
-    return p && p->type == XML_ELEMENT_NODE && hasName(p, "plugins") && inNamespace(p, kMainNs);
+    const bool inPlugins =
+        p && p->type == XML_ELEMENT_NODE && hasName(p, "plugins") && inNamespace(p, kMainNs);
+    return inPlugins ? Route::Foreign : Route::Dataset;
 }
 
 struct Target {
@@ -80,7 +100,15 @@ public:
         while (!queue.empty()) {
             xmlNode* inc = queue.front();
             queue.pop_front();
-            ok = (isForeignInclude(inc) ? loadForeign(inc) : loadDataset(inc, queue)) && ok;
+            switch (routeOf(inc)) {
+            case Route::Foreign: ok = loadForeign(inc) && ok; break;
+            case Route::Dataset: ok = loadDataset(inc, queue) && ok; break;
+            case Route::Invalid:
+                diag_.error("resolver", locate(inc),
+                            "valeur inconnue pour load:format (attendu : legacy ou dataset)");
+                ok = false;
+                break;
+            }
         }
         return ok;
     }

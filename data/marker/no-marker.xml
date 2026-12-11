@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Oubli du marqueur : hors de <plugins>, le fichier legacy est pris pour un
+     dataset et validé avec le XSD principal, qui ne connaît pas sa racine. -->
+<config xmlns="urn:demo:config"
+        xmlns:xi="http://www.w3.org/2001/XInclude">
+  <name>no-marker</name>
+  <services/>
+  <extensions>
+    <xi:include href="../ok/legacy/metrics.xml"/>
+  </extensions>
+</config>

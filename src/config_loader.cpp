@@ -67,6 +67,29 @@ bool dispatchForeign(const xmlNode* parent, Config& cfg, Diagnostics& diag) {
     return ok;
 }
 
+// VARIANTE C : chaque <legacy-ref href="..."/> de <plugins> désigne un
+// fichier legacy, chargé à part puis confié au loader legacy.
+bool loadLegacyRefs(const xmlNode* root, int parseOptions, Config& cfg, Diagnostics& diag) {
+    const xmlNode* plugins = firstChildElement(root, "plugins");
+    if (!plugins) return true;
+
+    bool ok = true;
+    for (const xmlNode* c = plugins->children; c; c = c->next) {
+        if (c->type != XML_ELEMENT_NODE || !hasName(c, "legacy-ref")) continue;
+        // href est obligatoire (XSD) : la valeur est forcément là.
+        const std::string href = attr(c, "href").value_or("");
+        // Relatif au fichier qui contient le <legacy-ref> (xml:base compris).
+        const std::string path = toLocalPath(resolveHref(c, href));
+        if (auto plugin = loadLegacyFile(path, parseOptions, locate(c), diag)) {
+            cfg.plugins.push_back(std::move(*plugin));
+            ++cfg.legacyRefsLoaded;
+        } else {
+            ok = false;
+        }
+    }
+    return ok;
+}
+
 } // namespace
 
 std::optional<Config> loadConfig(const std::string& path, const LoadOptions& opts,
@@ -102,6 +125,16 @@ std::optional<Config> loadConfig(const std::string& path, const LoadOptions& opt
 
         // 3. Validation XSD (points d'extension en processContents="skip")
         if (!validateWithSchema(doc.get(), opts.schemaPath)) return std::nullopt;
+    } else if (opts.mode == Mode::LegacyReference) {
+        // ---- VARIANTE C : XInclude pour le format principal seulement,
+        //      puis validation. Les <legacy-ref> restent des éléments ordinaires.
+        cfg.xincludeSubstitutions = xmlXIncludeProcessFlags(doc.get(), kParseOptions);
+        if (cfg.xincludeSubstitutions < 0) return std::nullopt;
+        cfg.provenanceFixes = fixIncludeProvenance(doc.get(), kParseOptions);
+
+        if (opts.dumpMergedTree) dump(doc.get(), "arbre après XInclude (format principal)");
+
+        if (!validateWithSchema(doc.get(), opts.schemaPath)) return std::nullopt;
     } else {
         // ---- VARIANTE B : validation AVEC les xi:include, PUIS résolution maison.
         // 2. Validation XSD : le schéma accepte l'élément xi:include là où un
@@ -120,13 +153,19 @@ std::optional<Config> loadConfig(const std::string& path, const LoadOptions& opt
         if (opts.dumpMergedTree) dump(doc.get(), "arbre après résolution");
     }
 
-    // 4. Format principal (commun aux deux variantes)
+    // 4. Format principal (commun aux trois variantes)
     const xmlNode* root = xmlDocGetRootElement(doc.get());
     if (const xmlNode* n = firstChildElement(root, "name")) cfg.name = text(n);
     if (const xmlNode* s = firstChildElement(root, "services")) readServices(s, cfg);
 
-    // 5. Contenu étranger -> loader legacy (commun aux deux variantes)
-    if (!dispatchForeign(root, cfg, diag)) return std::nullopt;
+    // 5. Contenu étranger -> loader legacy
+    if (opts.mode == Mode::LegacyReference) {
+        // Variante C : rien d'étranger dans l'arbre, on suit les références.
+        if (!loadLegacyRefs(root, kParseOptions, cfg, diag)) return std::nullopt;
+    } else {
+        // Variantes A et B : les racines étrangères sont dans l'arbre.
+        if (!dispatchForeign(root, cfg, diag)) return std::nullopt;
+    }
 
     return cfg;
 }
